@@ -3,107 +3,72 @@ import { GoogleGenAI, Type } from "@google/genai";
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export async function analyzeProfile(data: any) {
-  const prompt = `Analyze this student/graduate profile or resume for career guidance in 2026:
-  Degree/Domain: ${data.degree}
-  Skills/Expertise: ${data.skills}
-  GitHub: ${data.github || "N/A"}
-  LeetCode: ${data.leetcode || "N/A"}
-  Resume Text (Optional): ${data.resumeText || "N/A"}
+  // Truncate resume text more aggressively to prevent oversized outputs
+  const resumeText = data.resumeText ? data.resumeText.slice(0, 2000) : "N/A";
+
+  const prompt = `Perform a high-speed neural profile alignment for 2026 career streams.
+  Input Vector:
+  - Domain: ${data.degree}
+  - Skills: ${data.skills}
+  - Context: ${resumeText}
   
-  Provide a detailed analysis in JSON format:
-  - recommendedRoles: Array of job roles
-  - skillGapAnalysis: String describing missing skills
-  - probabilityScore: Number (0-100) probability of getting a job
-  - improvements: Array of suggestions (courses, projects, resume tips)
-  - atsAnalysis: (Optional) If resume was provided, score and feedback for ATS optimization.`;
+  Provide exactly these fields in STRICT JSON format. KEEP ALL DESCRIPTIONS BELOW 15 WORDS.
+  The entire response must be very concise to avoid performance issues.
+  - recommendedRoles: Exactly 3 roles.
+  - interactiveJobCards: Exactly 3 objects { title: string, company: string, salary: string, skills: string[], experience: string, location: string, platform: 'LinkedIn' | 'Indeed', description: string, searchUrl: string }.
+  - skillGapAnalysis: One concise sentence (max 12 words) on missing skills.
+  - probabilityScore: Integer 0-100.
+  - improvements: Exactly 3 actionable tips (max 12 words each).
+  - learningHubs: Array of exactly 3 objects { title: string, platform: string, link: string, type: 'Course' | 'Certification' | 'Workshop' }. Provide valid high-quality URLs. DO NOT hallucinate links.
+  - atsAnalysis: { score: 0-100, positives: string[], deltas: string[] } (max 3 items per list).`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          recommendedRoles: { type: Type.ARRAY, items: { type: Type.STRING } },
-          skillGapAnalysis: { type: Type.STRING },
-          probabilityScore: { type: Type.NUMBER },
-          improvements: { type: Type.ARRAY, items: { type: Type.STRING } },
-          atsAnalysis: { 
-            type: Type.OBJECT, 
-            properties: {
-              score: { type: Type.NUMBER },
-              positives: { type: Type.ARRAY, items: { type: Type.STRING } },
-              deltas: { type: Type.ARRAY, items: { type: Type.STRING } }
-            }
-          }
-        },
-        required: ["recommendedRoles", "skillGapAnalysis", "probabilityScore", "improvements"]
+  try {
+    const response = await ai.models.generateContent({ 
+      model: "gemini-3.1-pro-preview",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        responseMimeType: "application/json",
       }
-    }
-  });
+    });
 
-  return JSON.parse(response.text);
+    return JSON.parse(response.text);
+  } catch (error) {
+    console.error("Gemini Analysis Error:", error);
+    throw error;
+  }
 }
 
-export async function generateExamRoadmap(exam: string) {
-  const prompt = `Generate a comprehensive roadmap, study plan, and resources for ${exam} in 2026. 
-  Include:
-  - keyStages: Main phases of preparation
-  - studyPlan: A monthly breakdown
-  - confidenceTips: Suggestions for mental preparation
-  - difficultyLevel: String (Easy/Medium/Hard)
-  - modules: Array of objects { name: string, notes: string, tutorials: string[] } - Detailed readable study notes and recommended tutorial titles for each.
-  - videoReferences: Search queries or specific channels/videos for reference
-  - simulatedMockTest: Object { questions: Array of objects { q: string, options: string[], correct: string } } - A 5-question quick assessment.`;
+export async function generateExamRoadmap(exam: string, duration?: string) {
+  const prompt = `Generate a streamlined study roadmap for ${exam} in 2026. 
+  ${duration ? `The duration is exactly ${duration}. Adjust plan accordingly.` : ""}
+  
+  Provide exactly these fields in JSON (KEEP EVERYTHING EXTREMELY CONCISE):
+  - keyStages: Exactly 3 major phases.
+  - studyPlan: Exactly 5 key milestones.
+  - dailySchedule: Object { morning: string, afternoon: string, evening: string, focus: string }.
+  - weeklyTargets: Array of exactly 3 strings.
+  - revisionSchedule: Concise string (max 20 words).
+  - bestRecommendedVideo: Object { title: string, videoUrl: string, description: string }. Provide a real, high-quality, and direct embeddable YouTube URL (e.g., https://www.youtube.com/embed/VIDEO_ID). Ensure the video is specifically related to the exam.
+  - confidenceTips: Exactly 3 short tips.
+  - difficultyLevel: Easy/Medium/Hard.
+  - modules: Array of exactly 3 objects { name: string, notes: string (max 60 words), tutorials: string[] }.
+  - videoReferences: Array of exactly 3 real educational YouTube URLs.
+  - simulatedMockTest: Object { questions: Array of exactly 3 objects { q: string, options: string[], correct: string } }.`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          keyStages: { type: Type.ARRAY, items: { type: Type.STRING } },
-          studyPlan: { type: Type.ARRAY, items: { type: Type.STRING } },
-          confidenceTips: { type: Type.ARRAY, items: { type: Type.STRING } },
-          difficultyLevel: { type: Type.STRING },
-          modules: { 
-            type: Type.ARRAY, 
-            items: { 
-              type: Type.OBJECT,
-              properties: {
-                name: { type: Type.STRING },
-                notes: { type: Type.STRING },
-                tutorials: { type: Type.ARRAY, items: { type: Type.STRING } }
-              }
-            } 
-          },
-          videoReferences: { type: Type.ARRAY, items: { type: Type.STRING } },
-          simulatedMockTest: {
-            type: Type.OBJECT,
-            properties: {
-              questions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    q: { type: Type.STRING },
-                    options: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    correct: { type: Type.STRING }
-                  }
-                }
-              }
-            }
-          }
-        },
-        required: ["keyStages", "studyPlan", "confidenceTips", "difficultyLevel", "modules", "videoReferences", "simulatedMockTest"]
+  try {
+    const response = await ai.models.generateContent({ 
+      model: "gemini-3.1-pro-preview",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        responseMimeType: "application/json",
       }
-    }
-  });
+    });
 
-  return JSON.parse(response.text);
+    return JSON.parse(response.text);
+  } catch (error) {
+    console.error("Gemini Roadmap Error:", error);
+    throw error;
+  }
 }
 
 export async function chatWithAI(message: string, context: string) {
@@ -116,7 +81,7 @@ export async function chatWithAI(message: string, context: string) {
 
   const response = await ai.models.generateContent({
     model: "gemini-3-flash-preview",
-    contents: prompt
+    contents: [{ role: "user", parts: [{ text: prompt }] }]
   });
 
   return response.text;
@@ -124,169 +89,122 @@ export async function chatWithAI(message: string, context: string) {
 
 export async function passionTransitionPlan(from: string, to: string) {
   const prompt = `Create a step-by-step transition plan for someone moving from ${from} to ${to}.
-  Include:
-  - learningPath: Key skills to acquire
-  - monetizationIdeas: How to earn from this passion
-  - platforms: Suggested websites/apps for freelancing or learning
-  - transitionSteps: Milestones for the switch
-  - learningCenters: Nearest physical types of places to learn (e.g., local studios, specialized hubs) or top global online institutions/centers.`;
+  Include (be concise):
+  - learningPath: 3-5 key skills to acquire.
+  - monetizationIdeas: 3 specific ideas to earn.
+  - platforms: 3-5 suggested websites for learning or freelancing.
+  - transitionSteps: exactly 5 milestones.
+  - learningCenters: 3-5 local or top online institutions.`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          learningPath: { type: Type.ARRAY, items: { type: Type.STRING } },
-          monetizationIdeas: { type: Type.ARRAY, items: { type: Type.STRING } },
-          platforms: { type: Type.ARRAY, items: { type: Type.STRING } },
-          transitionSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
-          learningCenters: { type: Type.ARRAY, items: { type: Type.STRING } }
-        },
-        required: ["learningPath", "monetizationIdeas", "platforms", "transitionSteps", "learningCenters"]
+  try {
+    const response = await ai.models.generateContent({ 
+      model: "gemini-3-flash-preview",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        responseMimeType: "application/json",
       }
-    }
-  });
-
-  return JSON.parse(response.text);
-}
-
-export async function analyzeResume(resumeText: string) {
-    const prompt = `Analyze this resume and provide feedback for improvement.
-    
-    Resume Text:
-    ${resumeText}
-    
-    Provide JSON response:
-    - score: Number (0-100)
-    - strengths: Array of strings
-    - weaknesses: Array of strings
-    - formattingTips: Array of suggestions
-    - keywordOptimization: Recommended keywords to add`;
-
-    const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                    score: { type: Type.NUMBER },
-                    strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    formattingTips: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    keywordOptimization: { type: Type.ARRAY, items: { type: Type.STRING } }
-                },
-                required: ["score", "strengths", "weaknesses", "formattingTips", "keywordOptimization"]
-            }
-        }
     });
 
     return JSON.parse(response.text);
+  } catch (error) {
+    console.error("Gemini Passion Plan Error:", error);
+    throw error;
+  }
+}
+
+export async function analyzeResume(resumeText: string) {
+    const truncatedResume = resumeText.slice(0, 2000);
+    const prompt = `Analyze this professional vector for neural alignment in 2026. Keep points extremely concise (max 15 words each).
+    
+    Source Vector:
+    ${truncatedResume}
+    
+    Provide JSON response:
+    - score: integer 0-100
+    - strengths: Array of 3 strings
+    - weaknesses: Array of 3 strings
+    - formattingTips: Array of 3 suggestions
+    - keywordOptimization: 5 specific keywords`;
+
+    try {
+      const response = await ai.models.generateContent({ 
+        model: "gemini-3.1-pro-preview",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+        }
+      });
+
+      return JSON.parse(response.text);
+    } catch (error) {
+      console.error("Gemini Resume Analysis Error:", error);
+      throw error;
+    }
 }
 
 export async function generateSmartMockTest(profile: any) {
-  const prompt = `Generate a personalized, high-stakes smart mock test for a 2026 recruitment assessment.
-  User Profile:
-  - Degree/Domain: ${profile.degree}
+  const truncatedResume = profile.resumeText ? profile.resumeText.slice(0, 2000) : "N/A";
+  const prompt = `Generate a high-velocity 2026 recruitment assessment test.
+  Profile:
+  - Degree: ${profile.degree}
   - Skills: ${profile.skills}
-  - GitHub/LeetCode: ${profile.github}, ${profile.leetcode}
-  - Resume Content: ${profile.resumeText || "N/A"}
+  - Context: ${truncatedResume}
   
-  The test must be adaptive to their experience level (Beginner/Intermediate/Advanced).
-  Generate exactly 10 questions in JSON format:
-  - MCQs (Technical & Domain)
-  - Coding Problems (Logic & Syntax)
-  - Aptitude (Logical Reasoning)
-  - Scenario-based (Behavioral/Problem Solving)
-  - Technical Interview (Open-ended)
+  Generate exactly 10 questions in JSON format (KEEP QUESTIONS AND OPTIONS CONCISE):
+  - 4 MCQs, 2 coding problems (logic), 2 aptitude, 2 scenario-based.
+ 
 
   Include for each question:
   - id: Unique string
   - type: 'mcq' | 'coding' | 'aptitude' | 'scenario' | 'interview'
-  - question: The problem statement
-  - options: (For mcq/aptitude) Array of 4 strings
-  - correctAnswer: (For mcq/aptitude) The correct option string
-  - hint: A helpful tip
+  - question: string
+  - options: (For mcq/aptitude) Array of exactly 4 strings
+  - correctAnswer: (For mcq/aptitude) string
+  - hint: brief string
   - difficulty: 'Easy' | 'Medium' | 'Hard'`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3.1-pro-preview",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          testId: { type: Type.STRING },
-          difficultyAssessed: { type: Type.STRING },
-          targetRole: { type: Type.STRING },
-          questions: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                id: { type: Type.STRING },
-                type: { type: Type.STRING },
-                question: { type: Type.STRING },
-                options: { type: Type.ARRAY, items: { type: Type.STRING } },
-                correctAnswer: { type: Type.STRING },
-                hint: { type: Type.STRING },
-                difficulty: { type: Type.STRING }
-              },
-              required: ["id", "type", "question", "difficulty"]
-            }
-          }
-        },
-        required: ["testId", "questions", "difficultyAssessed", "targetRole"]
+  try {
+    const response = await ai.models.generateContent({ 
+      model: "gemini-3.1-pro-preview",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        responseMimeType: "application/json",
       }
-    }
-  });
+    });
 
-  return JSON.parse(response.text);
+    return JSON.parse(response.text);
+  } catch (error) {
+    console.error("Gemini Mock Test Error:", error);
+    throw error;
+  }
 }
 
 export async function evaluateMockTest(submission: any) {
-  const prompt = `Evaluate this recruitment assessment submission.
-  Profile of User: ${JSON.stringify(submission.profile)}
-  Questions and User Answers: ${JSON.stringify(submission.answers)}
-  
-  Evaluate technical accuracy, coding logic, and scenario alignment.
+  const prompt = `Evaluate this mock test submission. Keep analytics and descriptions concise.
+  Submission: ${JSON.stringify(submission.answers).slice(0, 3000)}
   
   Provide JSON response:
   - scorePercentage: Number
   - accuracyLevel: String
-  - performanceAnalytics: String
+  - performanceAnalytics: String (max 80 words)
   - strengths: Array of strings
   - weakAreas: Array of strings
   - improvementSuggestions: Array of suggestions
   - jobReadiness: 'Highly Recommended' | 'Eligible' | 'Needs Improvement'
   - interviewReadinessScore: Number (0-100)`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          scorePercentage: { type: Type.NUMBER },
-          accuracyLevel: { type: Type.STRING },
-          performanceAnalytics: { type: Type.STRING },
-          strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
-          weakAreas: { type: Type.ARRAY, items: { type: Type.STRING } },
-          improvementSuggestions: { type: Type.ARRAY, items: { type: Type.STRING } },
-          jobReadiness: { type: Type.STRING },
-          interviewReadinessScore: { type: Type.NUMBER }
-        },
-        required: ["scorePercentage", "accuracyLevel", "performanceAnalytics", "strengths", "weakAreas", "improvementSuggestions", "jobReadiness", "interviewReadinessScore"]
+  try {
+    const response = await ai.models.generateContent({ 
+      model: "gemini-3.1-pro-preview",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        responseMimeType: "application/json",
       }
-    }
-  });
+    });
 
-  return JSON.parse(response.text);
+    return JSON.parse(response.text);
+  } catch (error) {
+    console.error("Gemini Evaluation Error:", error);
+    throw error;
+  }
 }

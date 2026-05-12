@@ -32,12 +32,12 @@ export const Overview = ({ onNavigate }: { onNavigate: (tab: string) => void }) 
       stats: "New Insights"
     },
     { 
-      id: "resume", 
-      title: "Resume Analyzer", 
-      icon: FileText, 
-      color: "bg-green-500", 
-      desc: "Optimize your resume with AI suggestions.",
-      stats: "Score: 85/100"
+      id: "profile", 
+      title: "Neural Profile", 
+      icon: User, 
+      color: "bg-indigo-500", 
+      desc: "Architect your professional vector & credentials.",
+      stats: "Verified"
     }
   ];
 

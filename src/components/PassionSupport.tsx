@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { Button, Card, Input } from "./ui";
-import { Heart, Loader2, Rocket, DollarSign, Globe, Briefcase, ChevronRight, Check, Map, Search } from "lucide-react";
+import { Heart, Loader2, Rocket, DollarSign, Globe, Briefcase, ChevronRight, Check, Map, Search, ArrowLeft } from "lucide-react";
 import { passionTransitionPlan } from "@/src/lib/gemini";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { AIChatbot } from "./AIChatbot";
 import { NexorLogo } from "./NexorLogo";
 
-export const PassionSupport = () => {
+export const PassionSupport = ({ onBack }: { onBack?: () => void }) => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [current, setCurrent] = useState("");
@@ -39,6 +39,15 @@ export const PassionSupport = () => {
 
   return (
     <div className="max-w-5xl mx-auto space-y-12 pb-32">
+      {onBack && (
+        <button 
+          onClick={onBack}
+          className="flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] text-slate-600 hover:text-white transition-all group"
+        >
+          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+          Back Propagation
+        </button>
+      )}
       <AIChatbot context={`Career Transition from ${current || 'Current Role'} to ${passion || 'New Passion'}`} />
       <header className="text-center">
         <div className="w-16 h-16 mx-auto mb-6">
@@ -110,12 +119,12 @@ export const PassionSupport = () => {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.1 }}
                   key={i} 
-                  className="flex gap-4 p-6 bg-white border border-neutral-100 rounded-[32px] hover:shadow-lg transition-shadow"
+                  className="flex gap-4 p-6 glass-panel rounded-[2rem] border border-white/5 hover:border-orange-500/30 transition-all group"
                 >
-                  <div className="w-10 h-10 shrink-0 bg-orange-100 text-orange-600 rounded-2xl flex items-center justify-center font-black">
+                  <div className="w-10 h-10 shrink-0 bg-orange-500/10 text-orange-400 group-hover:bg-orange-500 group-hover:text-white rounded-xl flex items-center justify-center font-black transition-colors">
                     {i + 1}
                   </div>
-                  <p className="font-medium text-neutral-800 leading-relaxed">{step}</p>
+                  <p className="font-bold text-slate-300 group-hover:text-white transition-colors leading-relaxed text-sm">{step}</p>
                 </motion.div>
               ))}
             </div>
@@ -179,11 +188,11 @@ export const PassionSupport = () => {
             {/* Platforms */}
             <div className="space-y-6">
               <h3 className="text-2xl font-bold flex items-center gap-3">
-                <Briefcase className="text-neutral-600" /> Recommended Platforms
+                <Briefcase className="text-slate-500" /> Recommended Platforms
               </h3>
               <div className="flex flex-wrap gap-2">
                 {result.platforms.map((platform: string, i: number) => (
-                  <span key={i} className="px-4 py-2 bg-neutral-100 text-neutral-600 rounded-full text-sm font-bold uppercase tracking-wider">
+                  <span key={i} className="px-4 py-2 bg-white/5 border border-white/5 text-slate-400 rounded-xl text-xs font-bold uppercase tracking-wider hover:text-white hover:border-white/20 transition-all cursor-default">
                     {platform}
                   </span>
                 ))}
